@@ -52,7 +52,7 @@ Install via the Chrome Extension store, or:
 The following channels are approved by default. This list can be edited at any time from the extension's options page. Want to suggest a commentator or add your channel? Email us a dissemiotic [at] gmail!
 
 | Handle | Channel Link |
-| :--- | :--- |
+| --- | --- |
 | [Halfbrewed](https://www.youtube.com/@halfbrewed) | [https://www.youtube.com/@halfbrewed](https://www.youtube.com/@halfbrewed) |
 | [Nexpo](https://www.youtube.com/@nexpo) | [https://www.youtube.com/@nexpo](https://www.youtube.com/@nexpo) |
 | [Soupysoup](https://www.youtube.com/@soupysoupx) | [https://www.youtube.com/@soupysoupx](https://www.youtube.com/@soupysoupx) |
@@ -91,5 +91,13 @@ The following channels are approved by default. This list can be edited at any t
 | [Gear ²](https://www.youtube.com/@gear2nd) | [https://www.youtube.com/@gear2nd](https://www.youtube.com/@gear2nd) |
 | [glitchwitch dot jpg](https://www.youtube.com/@gl1tchw1tch) | [https://www.youtube.com/@gl1tchw1tch](https://www.youtube.com/@gl1tchw1tch) |
 | [swift3dge](https://www.youtube.com/@swift3dge) | [https://www.youtube.com/@swift3dge](https://www.youtube.com/@swift3dge) |
-| [Red](https://www.youtube.com/@LittleRedSM) | [https://www.youtube.com/@LittleRedSM](https://www.youtube.com/@LittleRedSM) |
-| [Mr. Cow](https://www.youtube.com/@MrCow) | [https://www.youtube.com/@MrCow](https://www.youtube.com/@MrCow) |
+| [Wendigang](https://www.youtube.com/@wendigames) | [https://www.youtube.com/@wendigames](https://www.youtube.com/@wendigames) |
+| [Red](https://www.youtube.com/@littleredsm) | [https://www.youtube.com/@littleredsm](https://www.youtube.com/@littleredsm) |
+| [Mr.Cow](https://www.youtube.com/@mrcow) | [https://www.youtube.com/@mrcow](https://www.youtube.com/@mrcow) |
+| [MA2](https://www.youtube.com/@thatsma2) | [https://www.youtube.com/@thatsma2](https://www.youtube.com/@thatsma2) |
+| [TechnotheTigard](https://www.youtube.com/@technoyukionna) | [https://www.youtube.com/@technoyukionna](https://www.youtube.com/@technoyukionna) |
+| [Machicreeps](https://www.youtube.com/@machimanx50) | [https://www.youtube.com/@machimanx50](https://www.youtube.com/@machimanx50) |
+| [Playmaster+](https://www.youtube.com/@playmaster_plus) | [https://www.youtube.com/@playmaster_plus](https://www.youtube.com/@playmaster_plus) |
+| [Necrow](https://www.youtube.com/@necrowsys) | [https://www.youtube.com/@necrowsys](https://www.youtube.com/@necrowsys) |
+| [Cursed Content](https://www.youtube.com/@cursedcontent) | [https://www.youtube.com/@cursedcontent](https://www.youtube.com/@cursedcontent) |
+| [Azuro](https://www.youtube.com/@azurotalks) | [https://www.youtube.com/@azurotalks](https://www.youtube.com/@azurotalks) |
