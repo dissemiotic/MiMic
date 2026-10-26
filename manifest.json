@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MiMic - The YouTube Horror Co-Viewer",
-  "version": "1.2.4",
+  "version": "1.2.10",
   "description": "Co-view original YT horror creators' videos from the source links in the descriptions of your favorite YT horror reviewers!",
   "permissions": [
     "tabs",
@@ -22,6 +22,12 @@
       "matches": ["https://www.youtube.com/*"],
       "js": ["content.js"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["keep-playing.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
     }
   ],
   "options_page": "options.html",

@@ -4,7 +4,22 @@
 (function() {
   'use strict';
 
+  // This script is declared for all YouTube documents so Chrome can schedule
+  // it at document_start. Only extension-created popup URLs opt in, which
+  // keeps the user's ordinary YouTube tabs untouched.
+  const popupMarker = new URL(location.href).searchParams.get('mimicWindow') === '1';
+  const shouldStartMuted = new URL(location.href).searchParams.get('mimicMuted') === '1';
+  if (popupMarker) {
+    // Retain popup identity if YouTube performs a same-tab navigation and
+    // drops the query parameter from a later URL.
+    sessionStorage.setItem('mimicWindow', '1');
+  }
+  if (!popupMarker && sessionStorage.getItem('mimicWindow') !== '1') {
+    return;
+  }
+
   console.log('[MiMic Keep-Playing] Script loaded');
+  console.log('[MiMic Keep-Playing] Popup user activation:', navigator.userActivation?.isActive === true);
 
   // Wait for video element to be available
   function initKeepPlaying() {
@@ -20,6 +35,18 @@
 
     // Store the original pause method
     const originalPause = video.pause.bind(video);
+
+    // Apply the choice made in the confirmation overlay directly to the media
+    // element. Browser-tab muting alone does not establish muted autoplay.
+    if (shouldStartMuted) {
+      video.muted = true;
+      video.defaultMuted = true;
+      console.log('[MiMic Keep-Playing] Media element muted for autoplay');
+    } else {
+      video.muted = false;
+      video.defaultMuted = false;
+      console.log('[MiMic Keep-Playing] Media element left unmuted by user choice');
+    }
 
     // -------------------------------------------------------------------------
     // User-intent tracking
@@ -164,22 +191,34 @@
       userWantsPaused = true;
     });
 
-    // -------------------------------------------------------------------------
-    // Periodic safety net
-    //
-    // If the video is paused and the user has NOT latched a deliberate pause,
-    // restart it. This catches edge cases (ad transitions, autoplay blocks, etc.)
-    // without fighting the user's own pause.
-    // The !video.ended guard is belt-and-suspenders: if the 'ended' listener
-    // above fires between two interval ticks, this ensures the same tick that
-    // sees ended cannot also call play().
-    // -------------------------------------------------------------------------
+    function restartPlayback(reason) {
+      return video.play().then(() => {
+        console.log('[MiMic Keep-Playing] Playback started:', reason);
+      }).catch(err => {
+        if (err?.name === 'NotAllowedError') {
+          console.log('[MiMic Keep-Playing] Playback blocked without an active popup user gesture');
+          userWantsPaused = true;
+          return;
+        }
+        console.log('[MiMic Keep-Playing] play() failed:', err);
+      });
+    }
+
+    // Use the confirmation gesture as soon as the first media element exists.
+    // This is intentionally immediate rather than waiting for the periodic
+    // recovery timer, because Chrome's transient activation is short-lived.
+    if (video.paused && !video.ended) {
+      console.log('[MiMic Keep-Playing] Starting initial playback');
+      restartPlayback('initial popup load');
+    }
+
+    // Periodic safety net. If the video is paused and the user has NOT latched
+    // a deliberate pause, restart it. The !video.ended guard prevents a
+    // naturally completed singular video from being restarted.
     setInterval(() => {
       if (video.paused && !userWantsPaused && !video.ended) {
         console.log('[MiMic Keep-Playing] Video paused automatically — restarting');
-        video.play().catch(err => {
-          console.log('[MiMic Keep-Playing] play() failed:', err);
-        });
+        restartPlayback('automatic-pause recovery');
       }
     }, 500);
 

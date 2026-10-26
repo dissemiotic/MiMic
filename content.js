@@ -18,9 +18,16 @@ let cachedPlayerResponse = null;
 // Track whether activation is currently in progress to prevent overlapping runs
 let isProcessing = false;
 
+const MIMIC_WINDOW_PARAM = 'mimicWindow';
+const MIMIC_MUTED_PARAM = 'mimicMuted';
+const MIMIC_MINIMIZE_PARAM = 'mimicMinimize';
+const MIMIC_LAUNCH_PARAM = 'mimicLaunch';
+
 // True when this tab was opened as a MiMic popup window.
-// background.js writes the key via chrome.scripting before navigation begins.
-const isMimicWindow = sessionStorage.getItem('mimicWindow') === '1';
+// background.js places the URL marker before navigation. keep-playing.js then
+// preserves the session marker for later same-tab YouTube navigations.
+const isMimicWindow = new URL(location.href).searchParams.get(MIMIC_WINDOW_PARAM) === '1' ||
+  sessionStorage.getItem('mimicWindow') === '1';
 
 // Approved channel list (populated from storage; defaults defined in options.js)
 let APPROVED_CHANNELS = [];                                     
@@ -48,7 +55,13 @@ const DISAPPROVED_HANDLES = new Set([
   '/@_iansav',
   '/@gobliniumthe',
   '/@seedbutterclips',
-  '/@corporealsister'
+  '/@corporealsister',
+  '/@chrocilfer',
+  '/@clipweebyt',
+  '/@hoyendottir',
+  '/@nightocore',
+  '/@pullflower',
+  '/@spuds4brainz'
 ]);
 
 const DISAPPROVED_OTHER_YT = new Set([
@@ -100,6 +113,30 @@ async function checkUrlStatus(url) {
   }
 }
 
+// Convert youtu.be/<id>?<parameters> into a valid watch URL. The prior regex
+// copied the short URL query string into v=, producing video IDs such as
+// "uRbiJe2vMIw?si=..." and causing a second, erroneous YouTube navigation.
+function normalizeShortYouTubeUrl(url) {
+  try {
+    const shortUrl = new URL(url);
+    if (shortUrl.hostname !== 'youtu.be' && shortUrl.hostname !== 'www.youtu.be') {
+      return url;
+    }
+
+    const videoId = shortUrl.pathname.split('/').filter(Boolean)[0];
+    if (!videoId) return url;
+
+    const watchUrl = new URL('https://www.youtube.com/watch');
+    watchUrl.searchParams.set('v', videoId);
+    for (const [key, value] of shortUrl.searchParams) {
+      if (key !== 'v') watchUrl.searchParams.append(key, value);
+    }
+    return watchUrl.href;
+  } catch {
+    return url;
+  }
+}
+
 // Deactivate and reset.
 // Pass soft = true (overlay click) to also clear video_id0 and hasActivated,
 // allowing the dialog to re-appear if the user navigates back to the same video.
@@ -116,8 +153,19 @@ function deactivate(soft = false) {
   // Note: video_id0 and hasActivated are kept on hard deactivate to prevent re-processing the same video
 }
 
+function createMarkedMimicUrl(url, shouldMute, shouldMinimize) {
+  const markedUrl = new URL(url);
+  markedUrl.searchParams.set(MIMIC_WINDOW_PARAM, '1');
+  markedUrl.searchParams.set(MIMIC_MUTED_PARAM, shouldMute ? '1' : '0');
+  markedUrl.searchParams.set(MIMIC_MINIMIZE_PARAM, shouldMinimize ? '1' : '0');
+  return markedUrl.href;
+}
+
 // Step 6: Open MiMic window
-function openMimicWindow(shouldMute = true, shouldMinimize = true) {
+// preserveUserGesture is true only from the confirmation button's synchronous
+// click handler. Opening here (rather than through the service worker) retains
+// the user activation that Chrome applies to YouTube playback in the popup.
+function openMimicWindow(shouldMute = true, shouldMinimize = true, preserveUserGesture = false) {
   const targetUrl = mimic_url;
   console.log('[MiMic] Opening window:', targetUrl);
   console.log('[MiMic] Checkbox values - shouldMute:', shouldMute, 'shouldMinimize:', shouldMinimize);
@@ -126,6 +174,40 @@ function openMimicWindow(shouldMute = true, shouldMinimize = true) {
     console.error('[MiMic] Refusing to open invalid MiMic URL:', targetUrl);
     deactivate();
     return;
+  }
+
+  const markedTargetUrl = createMarkedMimicUrl(targetUrl, shouldMute, shouldMinimize);
+
+  if (preserveUserGesture && navigator.userActivation?.isActive) {
+    const launchId = crypto.randomUUID();
+    const directPopupUrl = new URL(markedTargetUrl);
+    directPopupUrl.searchParams.set(MIMIC_LAUNCH_PARAM, launchId);
+    const popupWidth = Math.max(160, Math.floor(window.outerWidth * 0.15));
+    const popupHeight = Math.max(140, Math.floor(window.outerHeight * 0.15));
+    const popup = window.open(
+      directPopupUrl.href,
+      '_blank',
+      `popup=yes,width=${popupWidth},height=${popupHeight}`
+    );
+
+    if (popup) {
+      console.log('[MiMic] Opened popup directly from the confirmation gesture');
+      chrome.runtime.sendMessage({
+        action: 'registerDirectMimicWindow',
+        launchId,
+        url: targetUrl,
+        shouldMute,
+        shouldMinimize
+      }, () => {
+        if (chrome.runtime.lastError) {
+          console.warn('[MiMic] Could not register direct popup management:', chrome.runtime.lastError.message);
+        }
+      });
+      deactivate();
+      return;
+    }
+
+    console.warn('[MiMic] Direct popup launch was blocked; using background fallback without transferable user activation');
   }
 
   try {
@@ -348,7 +430,7 @@ function showDialog() {
     const shouldMinimize = minimizeCheckbox.checked;
 
     overlay.remove();
-    openMimicWindow(shouldMute, shouldMinimize);
+    openMimicWindow(shouldMute, shouldMinimize, true);
   });
 
   // Create No button
@@ -538,14 +620,7 @@ async function processDescription() {
     console.log('[MiMic] Marker found, httpMatch:', httpMatch, 'atMatch:', atMatch, 'matchNot:', matchNot);
     if (httpMatch && matchNot) {
       mimic_url = httpMatch[0].replace(/\n+$/, '');
-      if (mimic_url.includes('youtu.be/')) {
-        const match = mimic_url.match(/\.be\/(.+)/);
-        if (match) {
-          const afterBe = match[1];
-          const url = 'https://www.youtube.com/watch?v=' + afterBe;
-          mimic_url = url;
-        }
-      }
+      mimic_url = normalizeShortYouTubeUrl(mimic_url);
       // Normalize URL to always use https://www.youtube.com
       mimic_url = mimic_url.replace(/https?:\/\/(www\.)?youtube\.com/, 'https://www.youtube.com');
       
@@ -572,12 +647,7 @@ async function processDescription() {
     if (wordToCheck.startsWith('http')) {
       // Case 1: youtu.be and non-www URLs
       if (wordToCheck.includes('youtu.be/')) {
-        const match = wordToCheck.match(/\.be\/(.+)/);
-        if (match) {
-          const afterBe = match[1];
-          const url = 'https://www.youtube.com/watch?v=' + afterBe;
-          extract0.push(url);
-        }
+        extract0.push(normalizeShortYouTubeUrl(wordToCheck));
       }
       // Case 2: URLs containing 'youtube'
       else if (wordToCheck.includes('youtube.com/')) {
@@ -633,9 +703,13 @@ async function processDescription() {
     }
   }
 
-  // Steampowered.com URL check - if any URL contains 'steampowered.com', deactivate immediately
-  if (extract0.some(url => url.includes('steampowered.com'))) {
-    console.log('[MiMic] steampowered.com URL detected, deactivating');
+  // Game-site URL check - if any URL contains a blocked game site, deactivate immediately
+  if (extract0.some(url =>
+    url.includes('steampowered.com') ||
+    url.includes('itch.io') ||
+    url.includes('gamejolt.com')
+  )) {
+    console.log('[MiMic] Blocked game-site URL detected, deactivating');
     deactivate();
     return;
   }
@@ -821,6 +895,7 @@ async function processStep4() {
       const _u = new URL(mimic_url);
       const _segs = _u.pathname.split('/').filter(Boolean);
       if (_segs.length > 1) mimic_url = _u.origin + '/' + _segs[0];
+      mimic_url = mimic_url.split('?')[0];
       if (mimic_url === account_url && !mimic_url.includes('dissemiotic')) {
         // Remove the original candidate and try the next one.
         tryNextUrl(original_mimic_url);
@@ -1030,7 +1105,7 @@ const DEFAULT_CHANNELS = [
   '/@antthonygallego',
   '/@minaxa',
   '/@wendigoon',
-  '/@wendigang',
+  '/@wendigames',
   '/@catman_vhs',
   '/@crowmudgeon',
   '/@tmetal2854',
@@ -1055,7 +1130,9 @@ const DEFAULT_CHANNELS = [
   '/@gear2nd',
   '/@gl1tchw1tch',
   '/@swift3dge',
-  '/@LittleRedSM'
+  '/@littleredsm',
+  '/@mrcow',
+  '/@thatsma2'
 ];
 
 // Load approved channels from storage
@@ -1327,46 +1404,53 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-// --- Navigation detection using YouTube's own yt-navigate-finish event ---
-// YouTube fires yt-navigate-finish on the document after every SPA navigation
-// completes and the page state (including ytInitialPlayerResponse) has updated.
-// We track the last seen video ID to avoid re-processing the same video.
-document.addEventListener('yt-navigate-finish', () => {
-  const m = location.href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
-  if (!m) return; // Not a watch page
+// A MiMic popup has a dedicated MAIN-world playback guard. It must not also run
+// source discovery, which can otherwise interpret the source video as another
+// reviewer video after YouTube canonicalizes the popup URL.
+if (isMimicWindow) {
+  console.log('[MiMic] MiMic popup detected — skipping source discovery');
+} else {
+  // --- Navigation detection using YouTube's own yt-navigate-finish event ---
+  // YouTube fires yt-navigate-finish on the document after every SPA navigation
+  // completes and the page state (including ytInitialPlayerResponse) has updated.
+  // We track the last seen video ID to avoid re-processing the same video.
+  document.addEventListener('yt-navigate-finish', () => {
+    const m = location.href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+    if (!m) return; // Not a watch page
 
-  const newVideoId = m[1];
-  if (newVideoId === video_id0) return; // Same video, nothing to do
+    const newVideoId = m[1];
+    if (newVideoId === video_id0) return; // Same video, nothing to do
 
-  console.log('[MiMic] yt-navigate-finish: new video detected:', newVideoId, '(previous:', video_id0 + ')');
+    console.log('[MiMic] yt-navigate-finish: new video detected:', newVideoId, '(previous:', video_id0 + ')');
 
-  if (isProcessing) {
-    console.log('[MiMic] Navigation blocked: already processing');
-    return;
-  }
+    if (isProcessing) {
+      console.log('[MiMic] Navigation blocked: already processing');
+      return;
+    }
 
-  isProcessing = true;
-  hasActivated = false;
-  cachedPlayerResponse = null;
+    isProcessing = true;
+    hasActivated = false;
+    cachedPlayerResponse = null;
 
-  // Small delay to ensure ytInitialPlayerResponse has been updated by YouTube
-  setTimeout(() => {
-    activate();
-    isProcessing = false;
-  }, 500);
-});
-// --- End navigation detection ---
+    // Small delay to ensure ytInitialPlayerResponse has been updated by YouTube
+    setTimeout(() => {
+      activate();
+      isProcessing = false;
+    }, 500);
+  });
+  // --- End navigation detection ---
 
-// Simple initialization - just run once on page load
-console.log('[MiMic] Initializing...');
+  // Simple initialization - just run once on page load
+  console.log('[MiMic] Initializing...');
 
-// Load approved channels, then activate once the DOM is ready.
-// The yt-navigate-finish listener above is already registered at document_start,
-// so SPA navigations are caught regardless of when this initial activation runs.
-loadApprovedChannels(() => {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', activate, { once: true });
-  } else {
-    activate();
-  }
-});
+  // Load approved channels, then activate once the DOM is ready.
+  // The yt-navigate-finish listener above is already registered at document_start,
+  // so SPA navigations are caught regardless of when this initial activation runs.
+  loadApprovedChannels(() => {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', activate, { once: true });
+    } else {
+      activate();
+    }
+  });
+}

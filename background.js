@@ -1,11 +1,149 @@
 // Background service worker for MiMic extension
 // Handles window creation and management
 
+// The marker identifies an extension-created popup before YouTube starts its
+// document. It allows the declarative MAIN-world playback guard to run at
+// document_start without affecting the user's normal YouTube tabs.
+const MIMIC_WINDOW_PARAM = 'mimicWindow';
+const MIMIC_MUTED_PARAM = 'mimicMuted';
+const MIMIC_LAUNCH_PARAM = 'mimicLaunch';
+
+function withMimicWindowMarker(url, shouldMute, launchId = crypto.randomUUID()) {
+  const markedUrl = new URL(url);
+  markedUrl.searchParams.set(MIMIC_WINDOW_PARAM, '1');
+  markedUrl.searchParams.set(MIMIC_LAUNCH_PARAM, launchId);
+  if (shouldMute) {
+    // A muted HTML media element can begin playback without a page gesture.
+    // This is distinct from the tab-level mute applied after window creation.
+    markedUrl.searchParams.set(MIMIC_MUTED_PARAM, '1');
+  }
+  return markedUrl.href;
+}
+
+function getYouTubeVideoId(url) {
+  try {
+    const parsedUrl = new URL(url);
+    return parsedUrl.searchParams.get('v') || '';
+  } catch {
+    return '';
+  }
+}
+
+function manageMimicWindow({ tabId, windowId, originalWindowId, mimicUrl, shouldMute, shouldMinimize }) {
+  if (shouldMute) {
+    chrome.tabs.update(tabId, { muted: true });
+    console.log('[MiMic] Tab muted');
+  } else {
+    console.log('[MiMic] Muting disabled by user');
+  }
+
+  if (shouldMinimize) {
+    const minimizeDelay = Math.floor(Math.random() * 6001) + 9000; // 9000–15000 ms
+    console.log('[MiMic] Minimizing after', minimizeDelay, 'ms');
+    setTimeout(() => {
+      chrome.windows.update(windowId, { state: 'minimized' }, () => {
+        if (chrome.runtime.lastError) {
+          console.log('[MiMic] Could not minimize window (already closed):', chrome.runtime.lastError.message);
+          return;
+        }
+        console.log('[MiMic] Window minimized');
+
+        chrome.windows.update(originalWindowId, { state: 'maximized' }, () => {
+          if (chrome.runtime.lastError) {
+            console.log('[MiMic] Could not maximize original window:', chrome.runtime.lastError.message);
+            return;
+          }
+          console.log('[MiMic] Original window maximized to 100%');
+        });
+      });
+    }, minimizeDelay);
+  } else {
+    console.log('[MiMic] Minimization disabled by user');
+  }
+
+  // A title can change repeatedly while the requested YouTube page initializes.
+  // Only a different watch ID proves that YouTube auto-advanced the video.
+  if (!mimicUrl.includes('list')) {
+    const requestedVideoId = getYouTubeVideoId(mimicUrl);
+
+    chrome.tabs.onUpdated.addListener(function autoAdvanceWatcher(updatedTabId, info) {
+      if (updatedTabId !== tabId || !info.url || !requestedVideoId) return;
+
+      const observedVideoId = getYouTubeVideoId(info.url);
+      if (observedVideoId && observedVideoId !== requestedVideoId) {
+        console.log('[MiMic] Watch URL changed from', requestedVideoId, 'to', observedVideoId, '— pausing auto-advanced video');
+        chrome.tabs.onUpdated.removeListener(autoAdvanceWatcher); // fire once only
+
+        chrome.scripting.executeScript({
+          target: { tabId: tabId },
+          world: 'MAIN',
+          func: () => { window.postMessage({ action: 'mimicForcePause' }, '*'); }
+        }, () => {
+          if (chrome.runtime.lastError) {
+            console.log('[MiMic] Could not send forcePause:', chrome.runtime.lastError.message);
+          }
+        });
+      }
+    });
+  }
+}
+
+function registerDirectMimicWindow({ sourceTab, launchId, mimicUrl, shouldMute, shouldMinimize, attempt = 0 }) {
+  chrome.tabs.query({}, (tabs) => {
+    const directPopupTab = tabs.find((tab) => {
+      try {
+        return new URL(tab.url).searchParams.get(MIMIC_LAUNCH_PARAM) === launchId;
+      } catch {
+        return false;
+      }
+    });
+
+    if (directPopupTab?.id && directPopupTab.windowId !== undefined) {
+      console.log('[MiMic] Registering popup opened from the confirmation gesture');
+      manageMimicWindow({
+        tabId: directPopupTab.id,
+        windowId: directPopupTab.windowId,
+        originalWindowId: sourceTab.windowId,
+        mimicUrl,
+        shouldMute,
+        shouldMinimize
+      });
+      return;
+    }
+
+    if (attempt < 20) {
+      setTimeout(() => {
+        registerDirectMimicWindow({ sourceTab, launchId, mimicUrl, shouldMute, shouldMinimize, attempt: attempt + 1 });
+      }, 100);
+    } else {
+      console.warn('[MiMic] Could not locate the popup opened from the confirmation gesture');
+    }
+  });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'registerDirectMimicWindow') {
+    if (!sender.tab || !message.launchId || !message.url) {
+      sendResponse({ success: false, error: 'Missing popup registration details' });
+      return false;
+    }
+
+    registerDirectMimicWindow({
+      sourceTab: sender.tab,
+      launchId: message.launchId,
+      mimicUrl: message.url,
+      shouldMute: message.shouldMute === true,
+      shouldMinimize: message.shouldMinimize !== false
+    });
+    sendResponse({ success: true });
+    return true;
+  }
+
   if (message.action === 'openMimicWindow') {
     const mimicUrl = message.url;
     const shouldMinimize = message.shouldMinimize ?? true; // default true
     const shouldMute = message.shouldMute ?? true; // default true
+    const markedMimicUrl = withMimicWindowMarker(mimicUrl, shouldMute);
     
     console.log('[MiMic Background] Received - shouldMute:', message.shouldMute, 'resolved to:', shouldMute);
     console.log('[MiMic Background] Received - shouldMinimize:', message.shouldMinimize, 'resolved to:', shouldMinimize);
@@ -18,7 +156,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       
       // Create new window with 15% dimensions
       chrome.windows.create({
-        url: mimicUrl,
+        url: markedMimicUrl,
         type: 'popup',
         width: width,
         height: height,
@@ -27,110 +165,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }, (newWindow) => {
         const windowId = newWindow.id;
         const tabId = newWindow.tabs[0].id;
-        
-        // Mute the tab if requested
-        if (shouldMute) {
-          chrome.tabs.update(tabId, { muted: true });
-          console.log('[MiMic] Tab muted');
-        } else {
-          console.log('[MiMic] Muting disabled by user');
-        }
-        
-        // Inject the keep-playing script as soon as possible
-        // Use document_start to inject before YouTube's scripts run
-        const injectScript = () => {
-          chrome.scripting.executeScript({
-            target: { tabId: tabId },
-            files: ['keep-playing.js'],
-            world: 'MAIN', // Inject into main world to access page's video element
-            injectImmediately: true
-          }, () => {
-            if (chrome.runtime.lastError) {
-              console.log('[MiMic] Script injection error:', chrome.runtime.lastError);
-              // Retry after a short delay
-              setTimeout(injectScript, 100);
-            } else {
-              console.log('[MiMic] Keep-playing script injected');
-            }
-          });
-        };
-        
-        // Mark the tab as a MiMic window via sessionStorage as soon as it is
-        // ready, then inject keep-playing.js.
-        chrome.tabs.onUpdated.addListener(function listener(updatedTabId, info) {
-          if (updatedTabId === tabId && info.status === 'loading') {
-            chrome.tabs.onUpdated.removeListener(listener);
-            chrome.scripting.executeScript({
-              target: { tabId: tabId },
-              world: 'MAIN',
-              injectImmediately: true,
-              func: () => { sessionStorage.setItem('mimicWindow', '1'); }
-            }, () => { if (chrome.runtime.lastError) {} });
-            injectScript();
-          }
+        manageMimicWindow({
+          tabId,
+          windowId,
+          originalWindowId,
+          mimicUrl,
+          shouldMute,
+          shouldMinimize
         });
-        
-        // Wait a random 9–15 seconds, then minimize the window if requested
-        if (shouldMinimize) {
-          const minimizeDelay = Math.floor(Math.random() * 6001) + 9000; // 9000–15000 ms
-          console.log('[MiMic] Minimizing after', minimizeDelay, 'ms');
-          setTimeout(() => {
-            chrome.windows.update(windowId, { state: 'minimized' }, () => {
-              if (chrome.runtime.lastError) {
-                console.log('[MiMic] Could not minimize window (already closed):', chrome.runtime.lastError.message);
-                return;
-              }
-              console.log('[MiMic] Window minimized');
-              
-              // After minimizing the new window, maximize the original window to 100%
-              chrome.windows.update(originalWindowId, { state: 'maximized' }, () => {
-                if (chrome.runtime.lastError) {
-                  console.log('[MiMic] Could not maximize original window:', chrome.runtime.lastError.message);
-                  return;
-                }
-                console.log('[MiMic] Original window maximized to 100%');
-              });
-            });
-          }, minimizeDelay);
-        } else {
-          console.log('[MiMic] Minimization disabled by user');
-        }
-
-        // If the mimicUrl is not a list/playlist, watch for title changes.
-        // A title change means YouTube auto-advanced to an unknown next video;
-        // pause it immediately.
-        if (!mimicUrl.includes('list')) {
-          let initialTitleSet = false;
-
-          chrome.tabs.onUpdated.addListener(function titleWatcher(updatedTabId, info) {
-            if (updatedTabId !== tabId) return;
-
-            // Skip the very first title assignment (the page loading its own title)
-            if (!initialTitleSet) {
-              if (info.title) {
-                initialTitleSet = true;
-                console.log('[MiMic] Initial title recorded:', info.title);
-              }
-              return;
-            }
-
-            // A subsequent title change means a new video loaded automatically
-            if (info.title) {
-              console.log('[MiMic] Title changed to "' + info.title + '" — pausing auto-advanced video');
-              chrome.tabs.onUpdated.removeListener(titleWatcher); // fire once only
-
-              chrome.scripting.executeScript({
-                target: { tabId: tabId },
-                world: 'MAIN',
-                func: () => { window.postMessage({ action: 'mimicForcePause' }, '*'); }
-              }, () => {
-                if (chrome.runtime.lastError) {
-                  console.log('[MiMic] Could not send forcePause:', chrome.runtime.lastError.message);
-                }
-              });
-            }
-          });
-        }
       });
     });
     

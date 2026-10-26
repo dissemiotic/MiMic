@@ -17,7 +17,7 @@ const DEFAULT_CHANNELS = [
   '/@antthonygallego',
   '/@minaxa',
   '/@wendigoon',
-  '/@wendigang',
+  '/@wendigames',
   '/@catman_vhs',
   '/@crowmudgeon',
   '/@tmetal2854',
@@ -43,7 +43,14 @@ const DEFAULT_CHANNELS = [
   '/@gl1tchw1tch',
   '/@swift3dge',
   '/@littleredsm',
-  '/@mrcow'
+  '/@mrcow',
+  '/@thatsma2',
+  '/@technoyukionna',
+  '/@machimanx50',
+  '/@playmaster_plus',
+  '/@necrowsys',
+  '/@cursedcontent',
+  '/@azurotalks'
 ];
 
 // DOM elements
