@@ -101,3 +101,6 @@ The following channels are approved by default. This list can be edited at any t
 | [Necrow](https://www.youtube.com/@necrowsys) | [https://www.youtube.com/@necrowsys](https://www.youtube.com/@necrowsys) |
 | [Cursed Content](https://www.youtube.com/@cursedcontent) | [https://www.youtube.com/@cursedcontent](https://www.youtube.com/@cursedcontent) |
 | [Azuro](https://www.youtube.com/@azurotalks) | [https://www.youtube.com/@azurotalks](https://www.youtube.com/@azurotalks) |
+| [Waves - Horror](https://www.youtube.com/@waveshorror) | [https://www.youtube.com/@waveshorror](https://www.youtube.com/@waveshorror) |
+| [404 Archive](https://www.youtube.com/@404archiveyt) | [https://www.youtube.com/@404archiveyt](https://www.youtube.com/@404archiveyt) |
+| [Brave Little Jimmy](https://www.youtube.com/@bravelittlejimmy) | [https://www.youtube.com/@bravelittlejimmy](https://www.youtube.com/@bravelittlejimmy) |
