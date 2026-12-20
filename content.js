@@ -690,7 +690,14 @@ async function processDescription() {
       else {
         extract0.push(wordToCheck.replace(/\n+$/, ''));
       }
-    } else if (wordToCheck.startsWith('@') || wordToCheck.includes('🌔@') || wordToCheck.includes(':@')) {
+    }
+  }
+
+  // Extract handle-like words after processing all HTTP URLs
+  for (const trimmedWord of words) {
+    const normalizedWord = trimmedWord.replace(/[\u200B\u200C\u200D\uFEFF]/g, '');
+    const wordToCheck = normalizedWord || trimmedWord;
+    if (wordToCheck.startsWith('@') || wordToCheck.includes('🌔@') || wordToCheck.includes(':@')) {
       console.log('[MiMic] Found handle-like word:', wordToCheck);
       let part;
       if (wordToCheck.startsWith('@')) {
@@ -698,7 +705,9 @@ async function processDescription() {
       } else {
         part = wordToCheck.substring(wordToCheck.indexOf('@'));
       }
-      const url = 'https://www.youtube.com/' + part.trim();
+      // Remove any leading slashes from part to avoid double slashes in the URL
+      const normalizedPart = part.trim().replace(/^\/+/, '');
+      const url = 'https://www.youtube.com/' + normalizedPart;
       extract0.push(url);
     }
   }
@@ -1089,51 +1098,7 @@ async function processStep4() {
 }
 
 // Default approved channels — used when storage is empty (mirrors DEFAULT_CHANNELS in options.js)
-const DEFAULT_CHANNELS = [
-  '/@halfbrewed',
-  '/@nexpo',
-  '/@soupysoupx',
-  '/@bazamalam',
-  '/@emortalmarcus',
-  '/@sodagirl',
-  '/@muldered',
-  '/@dissemiotic',
-  '/@wowmanzz',
-  '/@seedbutter',
-  '/@4plus419',
-  '/@nightmind',
-  '/@antthonygallego',
-  '/@minaxa',
-  '/@wendigoon',
-  '/@wendigames',
-  '/@catman_vhs',
-  '/@crowmudgeon',
-  '/@tmetal2854',
-  '/@mythonics',
-  '/@reapestrella',
-  '/@danielprofeta',
-  '/@sunflower41xd',
-  '/@bdstudios8700',
-  '/@johnxwoodcat',
-  '/@codexcurse',
-  '/@thenightarchives4148',
-  '/@thathorrordude101',
-  '/@thatguyzanyt',
-  '/@m3owyt',
-  '/@tedorate',
-  '/@abashortfilms',
-  '/@gearisko',
-  '/@jaybird160',
-  '/@nightmaremasterclass',
-  '/@gr33nmansam',
-  '/@drippyghost',
-  '/@gear2nd',
-  '/@gl1tchw1tch',
-  '/@swift3dge',
-  '/@littleredsm',
-  '/@mrcow',
-  '/@thatsma2'
-];
+const DEFAULT_CHANNELS=['/@halfbrewed','/@nexpo','/@soupysoupx','/@bazamalam','/@emortalmarcus','/@sodagirl','/@muldered','/@dissemiotic','/@wowmanzz','/@seedbutter','/@4plus419','/@nightmind','/@antthonygallego','/@minaxa','/@wendigoon','/@wendigames','/@catman_vhs','/@crowmudgeon','/@tmetal2854','/@mythonics','/@reapestrella','/@danielprofeta','/@sunflower41xd','/@bdstudios8700','/@johnxwoodcat','/@codexcurse','/@thenightarchives4148','/@thathorrordude101','/@thatguyzanyt','/@m3owyt','/@tedorate','/@abashortfilms','/@gearisko','/@jaybird160','/@nightmaremasterclass','/@gr33nmansam','/@drippyghost','/@gear2nd','/@gl1tchw1tch','/@swift3dge','/@littleredsm','/@mrcow','/@thatsma2'];
 
 // Load approved channels from storage
 function loadApprovedChannels(callback) {

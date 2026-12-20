@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MiMic - The YouTube Horror Co-Viewer",
-  "version": "1.2.10",
+  "version": "1.2.20",
   "description": "Co-view original YT horror creators' videos from the source links in the descriptions of your favorite YT horror reviewers!",
   "permissions": [
     "tabs",

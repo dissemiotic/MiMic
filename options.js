@@ -50,7 +50,10 @@ const DEFAULT_CHANNELS = [
   '/@playmaster_plus',
   '/@necrowsys',
   '/@cursedcontent',
-  '/@azurotalks'
+  '/@azurotalks',
+  '/@waveshorror',
+  '/@404archiveyt',
+  '/@bravelittlejimmy'
 ];
 
 // DOM elements
