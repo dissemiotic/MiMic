@@ -1,7 +1,9 @@
 {
+"update_url": "https://clients2.google.com/service/update2/crx",
+
   "manifest_version": 3,
   "name": "MiMic - The YouTube Horror Co-Viewer",
-  "version": "1.2.20",
+  "version": "1.2.21",
   "description": "Co-view original YT horror creators' videos from the source links in the descriptions of your favorite YT horror reviewers!",
   "permissions": [
     "tabs",

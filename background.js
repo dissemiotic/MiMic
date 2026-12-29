@@ -8,6 +8,64 @@ const MIMIC_WINDOW_PARAM = 'mimicWindow';
 const MIMIC_MUTED_PARAM = 'mimicMuted';
 const MIMIC_LAUNCH_PARAM = 'mimicLaunch';
 
+// Default approved channels — seeded into chrome.storage.sync on install
+// (mirrors DEFAULT_CHANNELS in options.js)
+const DEFAULT_CHANNELS = [
+  '/@halfbrewed',
+  '/@nexpo',
+  '/@soupysoupx',
+  '/@bazamalam',
+  '/@emortalmarcus',
+  '/@sodagirl',
+  '/@muldered',
+  '/@dissemiotic',
+  '/@wowmanzz',
+  '/@seedbutter',
+  '/@4plus419',
+  '/@nightmind',
+  '/@antthonygallego',
+  '/@minaxa',
+  '/@wendigoon',
+  '/@wendigames',
+  '/@catman_vhs',
+  '/@crowmudgeon',
+  '/@tmetal2854',
+  '/@mythonics',
+  '/@reapestrella',
+  '/@danielprofeta',
+  '/@sunflower41xd',
+  '/@bdstudios8700',
+  '/@johnxwoodcat',
+  '/@codexcurse',
+  '/@thenightarchives4148',
+  '/@thathorrordude101',
+  '/@thatguyzanyt',
+  '/@m3owyt',
+  '/@tedorate',
+  '/@abashortfilms',
+  '/@gearisko',
+  '/@jaybird160',
+  '/@nightmaremasterclass',
+  '/@gr33nmansam',
+  '/@drippyghost',
+  '/@gear2nd',
+  '/@gl1tchw1tch',
+  '/@swift3dge',
+  '/@littleredsm',
+  '/@mrcow',
+  '/@thatsma2',
+  '/@technoyukionna',
+  '/@machimanx50',
+  '/@playmaster_plus',
+  '/@necrowsys',
+  '/@cursedcontent',
+  '/@azurotalks',
+  '/@waveshorror',
+  '/@404archiveyt',
+  '/@bravelittlejimmy',
+  '/@desolartv'
+];
+
 function withMimicWindowMarker(url, shouldMute, launchId = crypto.randomUUID()) {
   const markedUrl = new URL(url);
   markedUrl.searchParams.set(MIMIC_WINDOW_PARAM, '1');
@@ -201,6 +259,25 @@ chrome.runtime.onInstalled.addListener(() => {
     title: 'Spawn a MiMic',
     contexts: ['action'],
     enabled: false
+  });
+
+  // Seed the default approved channels on first install so content scripts and
+  // the options page have a list before the user saves anything. An existing
+  // list is never overwritten, including one the user deliberately cleared.
+  chrome.storage.sync.get(['approvedChannels'], (result) => {
+    if (chrome.runtime.lastError) {
+      console.log('[MiMic] Could not read approved channels during install:', chrome.runtime.lastError.message);
+      return;
+    }
+    if (Array.isArray(result.approvedChannels)) return;
+
+    chrome.storage.sync.set({ approvedChannels: DEFAULT_CHANNELS }, () => {
+      if (chrome.runtime.lastError) {
+        console.log('[MiMic] Could not seed default channels:', chrome.runtime.lastError.message);
+        return;
+      }
+      console.log('[MiMic] Seeded default approved channels:', DEFAULT_CHANNELS.length);
+    });
   });
 });
 

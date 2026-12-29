@@ -1098,7 +1098,7 @@ async function processStep4() {
 }
 
 // Default approved channels — used when storage is empty (mirrors DEFAULT_CHANNELS in options.js)
-const DEFAULT_CHANNELS=['/@halfbrewed','/@nexpo','/@soupysoupx','/@bazamalam','/@emortalmarcus','/@sodagirl','/@muldered','/@dissemiotic','/@wowmanzz','/@seedbutter','/@4plus419','/@nightmind','/@antthonygallego','/@minaxa','/@wendigoon','/@wendigames','/@catman_vhs','/@crowmudgeon','/@tmetal2854','/@mythonics','/@reapestrella','/@danielprofeta','/@sunflower41xd','/@bdstudios8700','/@johnxwoodcat','/@codexcurse','/@thenightarchives4148','/@thathorrordude101','/@thatguyzanyt','/@m3owyt','/@tedorate','/@abashortfilms','/@gearisko','/@jaybird160','/@nightmaremasterclass','/@gr33nmansam','/@drippyghost','/@gear2nd','/@gl1tchw1tch','/@swift3dge','/@littleredsm','/@mrcow','/@thatsma2'];
+const DEFAULT_CHANNELS=['/@halfbrewed','/@nexpo','/@soupysoupx','/@bazamalam','/@emortalmarcus','/@sodagirl','/@muldered','/@dissemiotic','/@wowmanzz','/@seedbutter','/@4plus419','/@nightmind','/@antthonygallego','/@minaxa','/@wendigoon','/@wendigames','/@catman_vhs','/@crowmudgeon','/@tmetal2854','/@mythonics','/@reapestrella','/@danielprofeta','/@sunflower41xd','/@bdstudios8700','/@johnxwoodcat','/@codexcurse','/@thenightarchives4148','/@thathorrordude101','/@thatguyzanyt','/@m3owyt','/@tedorate','/@abashortfilms','/@gearisko','/@jaybird160','/@nightmaremasterclass','/@gr33nmansam','/@drippyghost','/@gear2nd','/@gl1tchw1tch','/@swift3dge','/@littleredsm','/@mrcow','/@thatsma2','/@desolartv'];
 
 // Load approved channels from storage
 function loadApprovedChannels(callback) {

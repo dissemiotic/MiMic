@@ -53,7 +53,8 @@ const DEFAULT_CHANNELS = [
   '/@azurotalks',
   '/@waveshorror',
   '/@404archiveyt',
-  '/@bravelittlejimmy'
+  '/@bravelittlejimmy',
+  '/@desolartv'
 ];
 
 // DOM elements
