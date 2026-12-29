@@ -104,3 +104,4 @@ The following channels are approved by default. This list can be edited at any t
 | [Waves - Horror](https://www.youtube.com/@waveshorror) | [https://www.youtube.com/@waveshorror](https://www.youtube.com/@waveshorror) |
 | [404 Archive](https://www.youtube.com/@404archiveyt) | [https://www.youtube.com/@404archiveyt](https://www.youtube.com/@404archiveyt) |
 | [Brave Little Jimmy](https://www.youtube.com/@bravelittlejimmy) | [https://www.youtube.com/@bravelittlejimmy](https://www.youtube.com/@bravelittlejimmy) |
+| [Desolar](https://www.youtube.com/@desolartv) | [https://www.youtube.com/@desolartv](https://www.youtube.com/@desolartv) |
